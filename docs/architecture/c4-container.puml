@@ -1,0 +1,60 @@
+@startuml C4_Container_OrderFulfillment
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Container.puml
+
+LAYOUT_LEFT_RIGHT()
+LAYOUT_WITH_LEGEND()
+
+title C4 Container-Diagramm – Order Fulfillment Demo
+
+Person(demoUser, "Demo-Nutzer")
+
+System_Boundary(orderSystem, "Order Fulfillment System") {
+
+    Container(simulatorUI, "Order Simulator UI", "Spring Boot + Thymeleaf", "Webanwendung zur Simulation von Bestellungen. Ermöglicht manuelle Eingabe, Fehlersimulation und Anzeige des aktuellen Bestellstatus.")
+
+    Container(orderSource, "order-source", "Spring Cloud Stream\n(Source)", "Empfängt Bestellungen vom Simulator via REST und publiziert sie als OrderPlaced-Event auf Kafka.")
+
+    Container(paymentProcessor, "payment-processor", "Spring Cloud Stream\n(Processor)", "Prüft (simuliert) die Zahlung. Enriched die Nachricht mit PaymentApproved oder PaymentDeclined.")
+
+    Container(inventoryProcessor, "inventory-processor", "Spring Cloud Stream\n(Processor)", "Prüft den Lagerbestand. Reserviert Artikel oder markiert die Bestellung als nicht lieferbar.")
+
+    Container(fulfillmentProcessor, "fulfillment-processor", "Spring Cloud Stream\n(Processor)", "Löst den Versandprozess aus, wenn Zahlung und Lager bestätigt sind.")
+
+    Container(orderSink, "order-sink", "Spring Cloud Stream\n(Sink)", "Persistiert den finalen Bestellstatus in der Datenbank.")
+
+    Container(notificationSink, "notification-sink", "Spring Cloud Stream\n(Sink)", "Loggt Benachrichtigungen (simuliert E-Mail/Push) für relevante Statusänderungen.")
+
+    Container(reportTask, "report-task", "Spring Batch\n(SCDF Task)", "Periodischer Batch-Job: erstellt Tagesberichte über alle verarbeiteten Bestellungen.")
+
+    ContainerDb(postgres, "PostgreSQL", "PostgreSQL 16", "Persistiert Bestelldaten, Statushistorie und SCDF-Metadaten.")
+
+    ContainerQueue(kafka, "Kafka", "Apache Kafka 7.x", "Message Broker für alle Ereignisse zwischen den Stream-Apps.")
+}
+
+System_Ext(scdfServer, "SCDF Server + Skipper", "Orchestriert Deployment und Lifecycle der Stream-Apps und Tasks.")
+System_Ext(kafkaUi, "Kafka UI", "Visualisiert Topics und Nachrichten.")
+
+' Nutzer-Interaktionen
+Rel(demoUser, simulatorUI, "Simuliert Bestellungen", "HTTP :8080")
+Rel(demoUser, scdfServer, "Verwaltet Streams/Tasks", "HTTP :9393")
+Rel(demoUser, kafkaUi, "Inspiziert Nachrichten", "HTTP :8090")
+
+' Stream-Flow
+Rel(simulatorUI, orderSource, "POST /orders", "HTTP")
+Rel(orderSource, kafka, "Publiziert orders.placed", "Kafka")
+Rel(kafka, paymentProcessor, "Konsumiert orders.placed", "Kafka")
+Rel(paymentProcessor, kafka, "Publiziert orders.payment-checked", "Kafka")
+Rel(kafka, inventoryProcessor, "Konsumiert orders.payment-checked", "Kafka")
+Rel(inventoryProcessor, kafka, "Publiziert orders.inventory-checked", "Kafka")
+Rel(kafka, fulfillmentProcessor, "Konsumiert orders.inventory-checked", "Kafka")
+Rel(fulfillmentProcessor, kafka, "Publiziert orders.fulfilled / orders.failed", "Kafka")
+Rel(kafka, orderSink, "Konsumiert orders.fulfilled + orders.failed", "Kafka")
+Rel(kafka, notificationSink, "Konsumiert alle relevanten Topics", "Kafka")
+
+' Persistenz
+Rel(orderSink, postgres, "Schreibt Bestellstatus", "JDBC")
+Rel(reportTask, postgres, "Liest Bestelldaten", "JDBC")
+Rel(simulatorUI, postgres, "Liest Bestellstatus (Read Model)", "JDBC")
+Rel(scdfServer, postgres, "Speichert Metadaten", "JDBC")
+
+@enduml

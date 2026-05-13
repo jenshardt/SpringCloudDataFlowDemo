@@ -1,0 +1,52 @@
+@startuml C4_Component_StreamPipeline
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Component.puml
+
+LAYOUT_WITH_LEGEND()
+
+title C4 Komponenten-Diagramm – SCDF Stream-Pipeline
+
+Container_Boundary(scdfStream, "SCDF Stream: order-fulfillment-stream") {
+
+    Component(orderController, "OrderController", "REST Controller", "Nimmt POST /orders entgegen.\nValidiert die Eingabe und delegiert an OrderPublisher.")
+    Component(orderPublisher, "OrderPublisher", "Spring Cloud Stream\nSupplier / Source-Binding", "Serialisiert OrderPlacedEvent als JSON und schreibt auf das Kafka-Topic 'orders.placed'.")
+
+    Component(paymentFunction, "PaymentCheckFunction", "Spring Cloud Stream\nFunction<OrderEvent, OrderEvent>", "Liest OrderPlacedEvent. Simuliert Zahlungsprüfung.\nGibt OrderEvent mit Status PAYMENT_APPROVED oder PAYMENT_DECLINED zurück.")
+
+    Component(inventoryFunction, "InventoryCheckFunction", "Spring Cloud Stream\nFunction<OrderEvent, OrderEvent>", "Liest Event mit PAYMENT_APPROVED. Prüft simulierten Lagerbestand.\nGibt OrderEvent mit Status STOCK_RESERVED oder STOCK_INSUFFICIENT zurück.")
+
+    Component(fulfillmentFunction, "FulfillmentFunction", "Spring Cloud Stream\nFunction<OrderEvent, OrderEvent>", "Liest Event mit STOCK_RESERVED. Erstellt Versandauftrag (simuliert).\nGibt OrderEvent mit Status ORDER_SHIPPED oder ORDER_FAILED zurück.")
+
+    Component(orderPersistence, "OrderPersistenceHandler", "Spring Cloud Stream\nConsumer<OrderEvent> (Sink)", "Empfängt finales OrderEvent und persistiert den Status in PostgreSQL.")
+
+    Component(notificationHandler, "NotificationHandler", "Spring Cloud Stream\nConsumer<OrderEvent> (Sink)", "Empfängt OrderEvent bei Statusänderungen und loggt simulierte Benachrichtigungen.")
+}
+
+Container_Boundary(orderEvent, "Gemeinsames Datenmodell") {
+    Component(orderEventModel, "OrderEvent", "Java Record / POJO", "Unveränderliches Event-Objekt:\norderId, customerId, items[], totalAmount,\nstatus (Enum: PLACED, PAYMENT_APPROVED, ...),\ntimestamp, errorReason?")
+}
+
+ContainerQueue(kafka, "Kafka Topics", "Apache Kafka")
+ContainerDb(postgres, "orderdb", "PostgreSQL")
+
+' Datenfluss
+Rel(orderController, orderPublisher, "delegiert an")
+Rel(orderPublisher, kafka, "→ orders.placed")
+Rel(kafka, paymentFunction, "← orders.placed")
+Rel(paymentFunction, kafka, "→ orders.payment-checked")
+Rel(kafka, inventoryFunction, "← orders.payment-checked")
+Rel(inventoryFunction, kafka, "→ orders.inventory-checked")
+Rel(kafka, fulfillmentFunction, "← orders.inventory-checked")
+Rel(fulfillmentFunction, kafka, "→ orders.status")
+Rel(kafka, orderPersistence, "← orders.status")
+Rel(kafka, notificationHandler, "← orders.status")
+Rel(orderPersistence, postgres, "INSERT/UPDATE orders")
+
+' Datenmodell-Nutzung
+Rel(orderPublisher, orderEventModel, "erzeugt")
+Rel(paymentFunction, orderEventModel, "konsumiert + erzeugt")
+Rel(inventoryFunction, orderEventModel, "konsumiert + erzeugt")
+Rel(fulfillmentFunction, orderEventModel, "konsumiert + erzeugt")
+Rel(orderPersistence, orderEventModel, "konsumiert")
+Rel(notificationHandler, orderEventModel, "konsumiert")
+
+@enduml

@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: payment-processor
+  cloud:
+    stream:
+      function:
+        definition: paymentCheck
+      bindings:
+        paymentCheck-in-0:
+          destination: orders.placed
+          group: payment-processor-group
+          contentType: application/json
+        paymentCheck-out-0:
+          destination: orders.payment-checked
+          contentType: application/json
+      kafka:
+        binder:
+          brokers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+server:
+  port: 8082

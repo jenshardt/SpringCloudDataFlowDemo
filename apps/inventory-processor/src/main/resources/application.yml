@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: inventory-processor
+  cloud:
+    stream:
+      function:
+        definition: inventoryCheck
+      bindings:
+        inventoryCheck-in-0:
+          destination: orders.payment-checked
+          group: inventory-processor-group
+          contentType: application/json
+        inventoryCheck-out-0:
+          destination: orders.inventory-checked
+          contentType: application/json
+      kafka:
+        binder:
+          brokers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+server:
+  port: 8083

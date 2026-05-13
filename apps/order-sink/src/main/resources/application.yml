@@ -1,0 +1,27 @@
+spring:
+  application:
+    name: order-sink
+  cloud:
+    stream:
+      function:
+        definition: persistOrder
+      bindings:
+        persistOrder-in-0:
+          destination: orders.status
+          group: order-sink-group
+          contentType: application/json
+      kafka:
+        binder:
+          brokers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/orderdb
+    username: ${DB_USER:scdf}
+    password: ${DB_PASSWORD:scdf_secret}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+
+server:
+  port: 8085
