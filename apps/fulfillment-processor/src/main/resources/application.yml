@@ -1,0 +1,21 @@
+spring:
+  application:
+    name: fulfillment-processor
+  cloud:
+    stream:
+      function:
+        definition: fulfillmentProcess
+      bindings:
+        fulfillmentProcess-in-0:
+          destination: orders.inventory-checked
+          group: fulfillment-processor-group
+          contentType: application/json
+        fulfillmentProcess-out-0:
+          destination: orders.status
+          contentType: application/json
+      kafka:
+        binder:
+          brokers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+server:
+  port: 8084

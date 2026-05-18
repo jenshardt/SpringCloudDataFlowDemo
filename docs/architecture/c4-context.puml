@@ -1,0 +1,24 @@
+@startuml C4_Context_OrderFulfillment
+!include https://raw.githubusercontent.com/plantuml-stdlib/C4-PlantUML/master/C4_Context.puml
+
+' Offline-Alternative (falls kein Internetzugang):
+' Dateien aus https://github.com/plantuml-stdlib/C4-PlantUML herunterladen
+' und lokal einbinden: !include ../lib/C4_Context.puml
+
+LAYOUT_WITH_LEGEND()
+
+title C4 Kontext-Diagramm – Order Fulfillment Demo
+
+Person(kunde, "Demo-Nutzer", "Entwickler, der die Demo bedient und Bestellungen simuliert")
+
+System(orderSystem, "Order Fulfillment System", "Verarbeitet Bestellungen in Echtzeit über eine SCDF-Streaming-Pipeline: Zahlungsprüfung, Lagerverwaltung, Versandauslösung und Benachrichtigung.")
+
+System_Ext(scdfDashboard, "SCDF Dashboard", "Spring Cloud Data Flow Web-UI zur Verwaltung und Überwachung von Streams und Tasks (Port 9393)")
+System_Ext(kafkaUi, "Kafka UI", "Web-Oberfläche zur Inspektion von Kafka-Topics und Nachrichten (Port 8090)")
+
+Rel(kunde, orderSystem, "Simuliert Bestellungen über", "Browser / REST API")
+Rel(kunde, scdfDashboard, "Überwacht Streams und Tasks", "Browser HTTP")
+Rel(kunde, kafkaUi, "Inspiziert Nachrichten auf Topics", "Browser HTTP")
+Rel(orderSystem, scdfDashboard, "Wird verwaltet durch")
+
+@enduml

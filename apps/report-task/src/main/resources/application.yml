@@ -1,0 +1,17 @@
+spring:
+  application:
+    name: report-task
+  datasource:
+    url: jdbc:postgresql://${DB_HOST:localhost}:5432/orderdb
+    username: ${DB_USER:scdf}
+    password: ${DB_PASSWORD:scdf_secret}
+    driver-class-name: org.postgresql.Driver
+  jpa:
+    hibernate:
+      ddl-auto: validate
+    open-in-view: false
+  batch:
+    job:
+      enabled: true   # Job sofort beim Start ausführen (SCDF startet die App pro Ausführung)
+    jdbc:
+      initialize-schema: always

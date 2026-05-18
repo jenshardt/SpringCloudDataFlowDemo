@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="de">
+<head>
+    <meta charset="UTF-8"/>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Order Fulfillment Simulator</title>
+    <link th:href="@{/webjars/bootstrap/css/bootstrap.min.css}" rel="stylesheet"/>
+    <!-- Auto-Refresh alle 5 Sekunden für Echtzeit-Updates des Read Models -->
+    <meta http-equiv="refresh" content="5"/>
+</head>
+<body class="bg-light">
+
+<nav class="navbar navbar-dark bg-dark mb-4">
+    <div class="container">
+        <span class="navbar-brand">🛒 Order Fulfillment Simulator</span>
+        <span class="navbar-text text-light small">
+            Spring Cloud Data Flow Demo &nbsp;|&nbsp;
+            <a href="http://localhost:9393/dashboard" target="_blank" class="text-info">SCDF Dashboard</a> &nbsp;|&nbsp;
+            <a href="http://localhost:8090" target="_blank" class="text-info">Kafka UI</a>
+        </span>
+    </div>
+</nav>
+
+<div class="container">
+
+    <!-- Erfolgsmeldungen / Fehler -->
+    <div th:if="${successMessage}" class="alert alert-success alert-dismissible fade show" role="alert">
+        <span th:text="${successMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+    <div th:if="${errorMessage}" class="alert alert-danger alert-dismissible fade show" role="alert">
+        <span th:text="${errorMessage}"></span>
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    </div>
+
+    <div class="row g-4">
+
+        <!-- Linke Spalte: Szenarien & Formular -->
+        <div class="col-md-5">
+
+            <!-- Vordefinierte Szenarien -->
+            <div class="card mb-4 border-primary">
+                <div class="card-header bg-primary text-white fw-bold">
+                    ⚡ Demo-Szenarien (Schnellstart)
+                </div>
+                <div class="card-body d-grid gap-2">
+                    <form th:action="@{/scenarios/happy-path}" method="post">
+                        <button type="submit" class="btn btn-success w-100">
+                            ✅ Happy Path – Bestellung erfolgreich
+                        </button>
+                    </form>
+                    <form th:action="@{/scenarios/payment-failure}" method="post">
+                        <button type="submit" class="btn btn-warning w-100">
+                            💳 Zahlung fehlgeschlagen
+                        </button>
+                    </form>
+                    <form th:action="@{/scenarios/stock-shortage}" method="post">
+                        <button type="submit" class="btn btn-danger w-100">
+                            📦 Artikel nicht auf Lager
+                        </button>
+                    </form>
+                </div>
+            </div>
+
+            <!-- Manuelle Bestellung -->
+            <div class="card">
+                <div class="card-header fw-bold">Manuelle Bestellung</div>
+                <div class="card-body">
+                    <form th:action="@{/orders}" method="post" th:object="${orderRequest}">
+                        <div class="mb-3">
+                            <label class="form-label">Kunden-ID</label>
+                            <input type="text" class="form-control" th:field="*{customerId}" required/>
+                        </div>
+                        <div class="mb-3">
+                            <label class="form-label">Gesamtbetrag (€)</label>
+                            <input type="number" step="0.01" class="form-control" th:field="*{totalAmount}" required/>
+                        </div>
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" th:field="*{simulatePaymentFailure}" id="payFail"/>
+                            <label class="form-check-label" for="payFail">Zahlung fehlschlagen lassen</label>
+                        </div>
+                        <div class="mb-3 form-check">
+                            <input type="checkbox" class="form-check-input" th:field="*{simulateStockShortage}" id="stockFail"/>
+                            <label class="form-check-label" for="stockFail">Lagerbestand nicht ausreichend</label>
+                        </div>
+                        <!-- Versteckter Artikel für Einfachheit -->
+                        <input type="hidden" name="items[0].productId" value="PROD-1"/>
+                        <input type="hidden" name="items[0].productName" value="Demo Produkt"/>
+                        <input type="hidden" name="items[0].quantity" value="1"/>
+                        <input type="hidden" name="items[0].unitPrice" th:value="${orderRequest.totalAmount}"/>
+                        <button type="submit" class="btn btn-primary w-100">Bestellung aufgeben</button>
+                    </form>
+                </div>
+            </div>
+
+        </div>
+
+        <!-- Rechte Spalte: Read Model – Bestellübersicht -->
+        <div class="col-md-7">
+            <div class="card">
+                <div class="card-header fw-bold d-flex justify-content-between align-items-center">
+                    📋 Bestellübersicht (Read Model)
+                    <small class="text-muted fw-normal">Aktualisiert sich alle 5 Sekunden</small>
+                </div>
+                <div class="card-body p-0">
+                    <div th:if="${#lists.isEmpty(orders)}" class="p-3 text-muted text-center">
+                        Noch keine Bestellungen vorhanden. Starte ein Szenario!
+                    </div>
+                    <table th:unless="${#lists.isEmpty(orders)}" class="table table-hover table-sm mb-0">
+                        <thead class="table-dark">
+                        <tr>
+                            <th>Order ID</th>
+                            <th>Kunde</th>
+                            <th>Betrag</th>
+                            <th>Status</th>
+                        </tr>
+                        </thead>
+                        <tbody>
+                        <tr th:each="order : ${orders}">
+                            <td class="font-monospace small" th:text="${#strings.abbreviate(order.orderId, 12)}"></td>
+                            <td th:text="${order.customerId}"></td>
+                            <td th:text="${'€ ' + order.totalAmount}"></td>
+                            <td>
+                                <span th:class="${'badge ' +
+                                    (order.status.name() == 'ORDER_SHIPPED' ? 'bg-success' :
+                                     order.status.name() == 'ORDER_FAILED' || order.status.name() == 'PAYMENT_DECLINED' || order.status.name() == 'STOCK_INSUFFICIENT' ? 'bg-danger' :
+                                     'bg-warning text-dark')}"
+                                      th:text="${order.status}">
+                                </span>
+                                <small th:if="${order.errorReason}" class="text-muted d-block"
+                                       th:text="${order.errorReason}"></small>
+                            </td>
+                        </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+
+    </div>
+</div>
+
+<script th:src="@{/webjars/bootstrap/js/bootstrap.bundle.min.js}"></script>
+</body>
+</html>

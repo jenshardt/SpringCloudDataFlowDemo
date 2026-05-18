@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: notification-sink
+  cloud:
+    stream:
+      function:
+        definition: sendNotification
+      bindings:
+        sendNotification-in-0:
+          destination: orders.status
+          group: notification-sink-group
+          contentType: application/json
+      kafka:
+        binder:
+          brokers: ${SPRING_KAFKA_BOOTSTRAP_SERVERS:localhost:9092}
+
+server:
+  port: 8086
